@@ -368,5 +368,84 @@ requestAnimationFrame(frameLoop);
     allowfullscreen>
   </iframe>
 </div>
+
+<style>
+  #gl { display:none !important; }
+  #love-flower { position:fixed; inset:0; width:100%; height:100%; display:block; background:#020105; z-index:2; }
+  .love-caption { position:fixed; z-index:3; left:0; right:0; bottom:22px; text-align:center; color:rgba(255,220,238,.65); font:11px/1.5 system-ui,sans-serif; letter-spacing:.28em; text-transform:uppercase; pointer-events:none; text-shadow:0 0 12px #ff5ca8; }
+  .music-player { z-index:4 !important; }
+</style>
+<canvas id="love-flower"></canvas>
+<div class="love-caption">I LOVE YOU · IN EVERY LANGUAGE</div>
+<script>
+(() => {
+  const canvas = document.getElementById('love-flower');
+  const ctx = canvas.getContext('2d', { alpha:false });
+  const phrases = [
+    'I LOVE YOU','TE AMO','JE T’AIME','ICH LIEBE DICH','TI AMO','Я ТЕБЯ ЛЮБЛЮ',
+    'შენ მიყვარხარ','SENI SEVIYORUM','愛してる','사랑해','我爱你','أحبك',
+    'मैं तुमसे प्यार करता हूँ','Σ’ΑΓΑΠΩ','EU TE AMO','IK HOU VAN JOU',
+    'KHAIRAT DOST DARAM','VOLIM TE','MILUJI TĚ','LUBIM ŤA','KOCHAM CIĘ',
+    'TE QUIERO','MAHAL KITA','NGIYAKUTHANDA','NAKUPENDA','MOHABBATAM',
+    'AŠ TAVE MYLIU','ES TEVI MĪLU','MINÄ RAKASTAN SINUA','SARANGHAE',
+    'ANA BAHEBAK','MOHABAT KARTA HOON','T’estimo','A GRA AGH'
+  ];
+  let W=0,H=0,dpr=1,particles=[],targets=[],start=performance.now();
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  function makeMask(){
+    const off=document.createElement('canvas'), s=Math.min(W,H), scale=s/600;
+    off.width=600; off.height=700;
+    const c=off.getContext('2d');
+    c.fillStyle='#fff';
+    // Six broad, overlapping lily-like petals.
+    for(let i=0;i<6;i++){
+      c.save(); c.translate(300,270); c.rotate(i*Math.PI/3);
+      c.beginPath(); c.ellipse(0,-112,82,160,-.12,0,Math.PI*2); c.fill(); c.restore();
+    }
+    c.beginPath(); c.arc(300,270,57,0,Math.PI*2); c.fill();
+    // Stem and leaves.
+    c.strokeStyle='#fff'; c.lineWidth=25; c.lineCap='round';
+    c.beginPath(); c.moveTo(300,350); c.bezierCurveTo(286,450,318,530,300,650); c.stroke();
+    c.beginPath(); c.moveTo(300,490); c.bezierCurveTo(210,405,115,445,130,505); c.bezierCurveTo(180,550,255,530,300,490); c.fill();
+    c.beginPath(); c.moveTo(305,555); c.bezierCurveTo(390,470,490,485,480,545); c.bezierCurveTo(430,590,350,585,305,555); c.fill();
+    const data=c.getImageData(0,0,600,700).data, pts=[];
+    for(let y=8;y<692;y+=4) for(let x=8;x<592;x+=4) if(data[(y*600+x)*4+3]>100) pts.push([x,y]);
+    // Keep density high while scaling gracefully on phones.
+    const max=Math.min(5200,Math.max(1500,Math.floor(W*H/115)));
+    for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0; [pts[i],pts[j]]=[pts[j],pts[i]];}
+    pts.length=Math.min(pts.length,max);
+    const ox=(W-600*scale)/2, oy=(H-700*scale)/2;
+    targets=pts.map(([x,y])=>({x:ox+x*scale,y:oy+y*scale,phrase:phrases[Math.random()*phrases.length|0],size:rand(5.4,8.2)*Math.min(1.15,scale)}));
+    particles=targets.map(t=>({x:rand(-W,W*2),y:rand(-H,H*2),tx:t.x,ty:t.y,phrase:t.phrase,size:t.size,phase:rand(0,Math.PI*2),hue:rand(323,345)}));
+  }
+  function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);makeMask();}
+  addEventListener('resize',resize,{passive:true}); resize();
+  function draw(now){
+    const t=(now-start)/1000, form=Math.min(1,Math.max(0,(t-0.8)/4));
+    const ease=form*form*(3-2*form), spin=Math.sin(t*.22)*.13;
+    ctx.fillStyle='rgba(2,1,5,.34)';ctx.fillRect(0,0,W,H);
+    // Soft pink atmospheric glow behind the flower.
+    const g=ctx.createRadialGradient(W/2,H*.42,4,W/2,H*.42,Math.min(W,H)*.48);
+    g.addColorStop(0,'rgba(255,50,145,.075)');g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(const p of particles){
+      const bob=Math.sin(t*1.1+p.phase)*1.8;
+      const tx=W/2+(p.tx-W/2)*Math.cos(spin);
+      const ty=p.ty + bob;
+      p.x+=(tx-p.x)*(.018+ease*.055);p.y+=(ty-p.y)*(.018+ease*.055);
+      const depth=.78+.22*Math.cos((p.tx-W/2)/Math.max(1,W)*Math.PI);
+      ctx.font='600 '+(p.size*depth)+'px system-ui, sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.shadowColor='rgba(255,70,160,.8)';ctx.shadowBlur=3.5;
+      ctx.fillStyle='hsla('+p.hue+',100%,'+(70+10*Math.sin(t+p.phase))+'%,.88)';
+      ctx.fillText(p.phrase,p.x,p.y);
+    }
+    ctx.shadowBlur=0;
+    requestAnimationFrame(draw);
+  }
+  ctx.fillStyle='#020105';ctx.fillRect(0,0,W,H);requestAnimationFrame(draw);
+})();
+</script>
+
 </body>
 </html>
